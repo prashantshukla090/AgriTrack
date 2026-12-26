@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgriTrack | Rural Development Dashboard</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f3;font-family:Arial,sans-serif;color:#17352a}
+header{background:#14532d;color:white;padding:28px}
+header h1{margin:0;font-size:32px}
+main{max-width:1100px;margin:auto;padding:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+.card,section{background:white;padding:20px;border-radius:12px;box-shadow:0 2px 8px #00000010}
+.card strong{display:block;font-size:27px;margin-top:12px}
+section{margin-top:20px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+label{display:block;font-size:14px}
+input,select,button{width:100%;padding:12px;margin-top:6px;border:1px solid #ccd8d0;border-radius:7px;font-size:15px}
+button{background:#166534;color:white;cursor:pointer;border:0}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:12px;border-bottom:1px solid #ddd}
+th{background:#e5efe8}
+footer{text-align:center;padding:25px;color:#64748b;font-size:13px}
+small{color:#64748b}
+</style>
+</head>
+<body>
+<header>
+<h1>AgriTrack</h1>
+<p>Agriculture & Rural Development Monitoring System</p>
+<small style="color:#d1fae5">Open Source Initiative | Version 1.0</small>
+</header>
+<main>
+<h2>Project Overview</h2>
+<div class="cards">
+<div class="card">Total Projects<strong id="projects">0</strong></div>
+<div class="card">Beneficiaries<strong id="families">0</strong></div>
+<div class="card">Area (Acres)<strong id="area">0</strong></div>
+<div class="card">Financial Progress<strong id="finance">0%</strong></div>
+<div class="card">Physical Progress<strong id="physical">0%</strong></div>
+<div class="card">Plant Survival<strong id="survival">N/A</strong></div>
+</div>
+<section>
+<h2>Add New Project</h2>
+<form id="projectForm">
+<label>Project Name
+<input name="project" required></label>
+<label>State / Region
+<input name="state" required></label>
+<label>Intervention
+<select name="type">
+<option>Agriculture</option>
+<option>Watershed</option>
+<option>Tribal Livelihoods</option>
+<option>Horticulture</option>
+<option>Livestock</option>
+<option>Rural Enterprise</option>
+</select></label>
+<label>Beneficiary Families
+<input name="families" type="number" min="0" required></label>
+<label>Area in Acres
+<input name="area" type="number" min="0" step="any" required></label>
+<label>Sanctioned Amount (INR)
+<input name="budget" type="number" min="1" required></label>
+<label>Expenditure (INR)
+<input name="spent" type="number" min="0" required></label>
+<label>Physical Progress (%)
+<input name="physical" type="number" min="0" max="100" required></label>
+<label>Plants Established
+<input name="planted" type="number" min="0" value="0" required></label>
+<label>Plants Surviving
+<input name="alive" type="number" min="0" value="0" required></label>
+<button type="submit">Save Project</button>
+</form>
+<p><small>Data is stored locally in your browser. Use demonstration data only.</small></p>
+</section>
+<section>
+<h2>Project Monitoring Register</h2>
+<button onclick="downloadCSV()">Download CSV Report</button>
+<div class="table-wrap">
+<table>
+<thead><tr>
+<th>Project</th><th>State</th><th>Intervention</th>
+<th>Families</th><th>Acres</th><th>Financial %</th>
+<th>Physical %</th><th>Survival %</th><th>Action</th>
+</tr></thead>
+<tbody id="records"></tbody>
+</table>
+</div>
+</section>
+</main>
+<footer>
+AgriTrack | Independent Open Source Project<br>
+Developed for Sustainable Rural Development
+</footer>
+<script>
+let data=JSON.parse(localStorage.getItem("agritrack-v1")||"[]");
+const keys=["project","state","type","families","area","budget","spent","physical","planted","alive"];
+const sum=k=>data.reduce((a,p)=>a+Number(p[k]),0);
+const pct=(a,b)=>b?(100*a/b).toFixed(1)+"%":"N/A";
+function render(){
+document.getElementById("projects").textContent=data.length;
+document.getElementById("families").textContent=sum("families");
+document.getElementById("area").textContent=sum("area").toFixed(1);
+document.getElementById("finance").textContent=pct(sum("spent"),sum("budget"));
+document.getElementById("physical").textContent=pct(sum("physical"),data.length*100);
+document.getElementById("survival").textContent=pct(sum("alive"),sum("planted"));
+const tbody=document.getElementById("records");
+tbody.replaceChildren();
+data.forEach((p,i)=>{
+const row=tbody.insertRow();
+[p.project,p.state,p.type,p.families,p.area,
+pct(p.spent,p.budget),p.physical+"%",
+pct(p.alive,p.planted)].forEach(v=>{
+row.insertCell().textContent=v;
+});
+const btn=document.createElement("button");
+btn.textContent="Delete";
+btn.onclick=()=>{
+if(confirm("Delete this project?")){
+data.splice(i,1);save();
+}};
+row.insertCell().appendChild(btn);
+});
+}
+function save(){
+localStorage.setItem("agritrack-v1",JSON.stringify(data));
+render();
+}
+document.getElementById("projectForm").onsubmit=e=>{
+e.preventDefault();
+const p=Object.fromEntries(new FormData(e.target));
+if(Number(p.alive)>Number(p.planted)){
+alert("Surviving plants cannot exceed established plants.");
+return;
+}
+data.push(p);
+save();
+e.target.reset();
+};
+function downloadCSV(){
+const escapeCSV=v=>{
+let s=String(v);
+if(/^[=+\-@\t\r]/.test(s))s="'"+s;
+return '"'+s.replace(/"/g,'""')+'"';
+};
+const csv=[keys.join(","),...data.map(p=>keys.map(k=>escapeCSV(p[k])).join(","))].join("\n");
+const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+const a=document.createElement("a");
+a.href=url;
+a.download="AgriTrack_Report.csv";
+a.click();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+render();
+</script>
+</body>
+</html>
